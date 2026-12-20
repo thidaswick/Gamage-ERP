@@ -36,7 +36,7 @@ import type { LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useNavigate } from "@tanstack/react-router";
 import { useDemo } from "@/lib/erp/store";
-import { canSeeFinancials } from "@/lib/erp/data";
+import { canSeeFinancials, modules, permitted } from "@/lib/erp/data";
 import { dashboardFinancials, inRange, periodRange } from "@/lib/erp/dashboard";
 import { lowStockProducts, stockUnit } from "@/lib/erp/inventory";
 import { colomboDate } from "@/lib/erp/search";
@@ -213,18 +213,20 @@ export function Dashboard() {
             range={customRange}
             onRangeChange={setCustomRange}
           />
-          <Button
-            onClick={() =>
-              void navigate({
-                to: "/$module",
-                params: { module: "invoices" },
-                search: { action: "new" },
-              })
-            }
-          >
-            <Plus />
-            {t("Create Invoice")}
-          </Button>
+          {permitted(role, modules["invoices"]?.group ?? "") && (
+            <Button
+              onClick={() =>
+                void navigate({
+                  to: "/$module",
+                  params: { module: "invoices" },
+                  search: { action: "new" },
+                })
+              }
+            >
+              <Plus />
+              {t("Create Invoice")}
+            </Button>
+          )}
         </div>
       </div>
       <div className="kpi-grid">
@@ -301,18 +303,20 @@ export function Dashboard() {
       </div>
       <div className="quick-actions">
         <h3>{t("Quick Actions")}</h3>
-        {quick.map(([label, module, Icon]) => (
-          <Button
-            key={module}
-            variant="outline"
-            onClick={() =>
-              void navigate({ to: "/$module", params: { module }, search: { action: "new" } })
-            }
-          >
-            <Icon />
-            {t(label)}
-          </Button>
-        ))}
+        {quick
+          .filter(([, module]) => permitted(role, modules[module]?.group ?? ""))
+          .map(([label, module, Icon]) => (
+            <Button
+              key={module}
+              variant="outline"
+              onClick={() =>
+                void navigate({ to: "/$module", params: { module }, search: { action: "new" } })
+              }
+            >
+              <Icon />
+              {t(label)}
+            </Button>
+          ))}
       </div>
       {financial && (
         <div className="chart-row">
@@ -457,55 +461,57 @@ export function Dashboard() {
         </div>
       )}
       <div className="lower-row">
-        <section className="panel">
-          <div className="panel-header">
-            <div>
-              <h2>{t("Recent Invoices")}</h2>
-              <p>{t("Your latest customer transactions")}</p>
+        {permitted(role, modules["invoices"]?.group ?? "") && (
+          <section className="panel">
+            <div className="panel-header">
+              <div>
+                <h2>{t("Recent Invoices")}</h2>
+                <p>{t("Your latest customer transactions")}</p>
+              </div>
+              <ViewAll module="invoices" />
             </div>
-            <ViewAll module="invoices" />
-          </div>
-          <div className="table-wrap mt-3">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  {["Invoice", "Customer", "Amount", "Status"].map((h) => (
-                    <th key={h}>{t(h)}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {data.invoices
-                  .filter((inv) => inRange(inv.date, range))
-                  .slice(0, 5)
-                  .map((inv) => (
-                    <tr key={inv.id}>
-                      <td>
-                        <ModuleLink module="invoices" className="text-primary font-medium">
-                          {inv.id}
-                        </ModuleLink>
-                        <small>
-                          {new Date(`${inv.date}T12:00:00`).toLocaleDateString("en-GB", {
-                            day: "2-digit",
-                            month: "short",
-                            year: "numeric",
-                          })}
-                        </small>
-                      </td>
-                      <td>
-                        {data.records["customers"]?.find((c) => c.id === inv.customerId)?.name ??
-                          "Customer"}
-                      </td>
-                      <td className="font-semibold">{money(invoiceTotals(inv.lines).total)}</td>
-                      <td>
-                        <Status value={inv.status} />
-                      </td>
-                    </tr>
-                  ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
+            <div className="table-wrap mt-3">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    {["Invoice", "Customer", "Amount", "Status"].map((h) => (
+                      <th key={h}>{t(h)}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.invoices
+                    .filter((inv) => inRange(inv.date, range))
+                    .slice(0, 5)
+                    .map((inv) => (
+                      <tr key={inv.id}>
+                        <td>
+                          <ModuleLink module="invoices" className="text-primary font-medium">
+                            {inv.id}
+                          </ModuleLink>
+                          <small>
+                            {new Date(`${inv.date}T12:00:00`).toLocaleDateString("en-GB", {
+                              day: "2-digit",
+                              month: "short",
+                              year: "numeric",
+                            })}
+                          </small>
+                        </td>
+                        <td>
+                          {data.records["customers"]?.find((c) => c.id === inv.customerId)?.name ??
+                            "Customer"}
+                        </td>
+                        <td className="font-semibold">{money(invoiceTotals(inv.lines).total)}</td>
+                        <td>
+                          <Status value={inv.status} />
+                        </td>
+                      </tr>
+                    ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        )}
         <section className="panel">
           <div className="panel-header">
             <div>
@@ -546,49 +552,53 @@ export function Dashboard() {
         </section>
       </div>
       <div className="bottom-row">
-        <section className="panel">
-          <div className="panel-header">
-            <h2>{t("Active Work Orders")}</h2>
-            <ViewAll module="work-orders" />
-          </div>
-          {(data.records["work-orders"] ?? [])
-            .filter((w) => w.status !== "Completed")
-            .slice(0, 3)
-            .map((w, i) => (
-              <div className="workflow-item" key={w.id}>
-                <div>
-                  <strong>{w.name}</strong>
-                  <small>
-                    {w.id} · {w.quantity} {t("units")}
-                    <div className="progress-track">
-                      <progress value={[65, 15, 90][i] ?? 50} max="100" />
-                    </div>
-                  </small>
+        {permitted(role, modules["work-orders"]?.group ?? "") && (
+          <section className="panel">
+            <div className="panel-header">
+              <h2>{t("Active Work Orders")}</h2>
+              <ViewAll module="work-orders" />
+            </div>
+            {(data.records["work-orders"] ?? [])
+              .filter((w) => w.status !== "Completed")
+              .slice(0, 3)
+              .map((w, i) => (
+                <div className="workflow-item" key={w.id}>
+                  <div>
+                    <strong>{w.name}</strong>
+                    <small>
+                      {w.id} · {w.quantity} {t("units")}
+                      <div className="progress-track">
+                        <progress value={[65, 15, 90][i] ?? 50} max="100" />
+                      </div>
+                    </small>
+                  </div>
+                  <Status value={w.status} />
                 </div>
-                <Status value={w.status} />
-              </div>
-            ))}
-        </section>
-        <section className="panel">
-          <div className="panel-header">
-            <h2>{t("Pending Supplier Payments")}</h2>
-            <ViewAll module="supplier-payments" />
-          </div>
-          {(data.records["suppliers"] ?? [])
-            .filter((s) => s.status !== "Archived" && s.amount > 0)
-            .slice(0, 3)
-            .map((s) => (
-              <div className="workflow-item" key={s.id}>
-                <div>
-                  <strong>{s.name}</strong>
-                  <small>
-                    {s.id} · {s.paymentTerms ? t(s.paymentTerms) : t("Outstanding balance")}
-                  </small>
+              ))}
+          </section>
+        )}
+        {permitted(role, modules["supplier-payments"]?.group ?? "") && (
+          <section className="panel">
+            <div className="panel-header">
+              <h2>{t("Pending Supplier Payments")}</h2>
+              <ViewAll module="supplier-payments" />
+            </div>
+            {(data.records["suppliers"] ?? [])
+              .filter((s) => s.status !== "Archived" && s.amount > 0)
+              .slice(0, 3)
+              .map((s) => (
+                <div className="workflow-item" key={s.id}>
+                  <div>
+                    <strong>{s.name}</strong>
+                    <small>
+                      {s.id} · {s.paymentTerms ? t(s.paymentTerms) : t("Outstanding balance")}
+                    </small>
+                  </div>
+                  <strong>{money(s.amount)}</strong>
                 </div>
-                <strong>{money(s.amount)}</strong>
-              </div>
-            ))}
-        </section>
+              ))}
+          </section>
+        )}
         <section className="panel">
           <div className="panel-header">
             <h2>{t("Recent Activities")}</h2>
@@ -606,60 +616,64 @@ export function Dashboard() {
         </section>
       </div>
       <div className="bottom-row">
-        <section className="panel">
-          <div className="panel-header">
-            <h2>{t("Monthly Expenses")}</h2>
-            <ViewAll module="expenses" />
-          </div>
-          <div className="chart-container">
-            <ResponsiveContainer>
-              <BarChart data={monthly}>
-                <CartesianGrid vertical={false} stroke="var(--border)" />
-                <XAxis
-                  dataKey="month"
-                  tick={{ fontSize: 9, fill: "var(--muted-foreground)" }}
-                  axisLine={false}
-                  tickLine={false}
-                />
-                <YAxis
-                  tickFormatter={(v) => `${Number(v) / 1000000}M`}
-                  tick={{ fontSize: 9, fill: "var(--muted-foreground)" }}
-                  axisLine={false}
-                  tickLine={false}
-                  width={42}
-                />
-                <Tooltip
-                  formatter={(v: number) => lkr(v)}
-                  contentStyle={{ background: "var(--card)", borderColor: "var(--border)" }}
-                />
-                <Bar dataKey="expenses" fill="var(--chart-revenue)" radius={[3, 3, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </section>
-        <section className="panel">
-          <div className="panel-header">
-            <h2>{t("Top Selling Products")}</h2>
-            <ViewAll module="products" />
-          </div>
-          {topProducts.length === 0 && (
-            <div className="empty-state">{t("No invoiced sales in the selected period.")}</div>
-          )}
-          {topProducts.map(
-            ({ product, quantity }) =>
-              product && (
-                <div className="workflow-item" key={product.id}>
-                  <div>
-                    <strong>{product.name}</strong>
-                    <small>
-                      {quantity} {t(stockUnit("products", product))} {t("sold")}
-                    </small>
+        {financial && permitted(role, modules["expenses"]?.group ?? "") && (
+          <section className="panel">
+            <div className="panel-header">
+              <h2>{t("Monthly Expenses")}</h2>
+              <ViewAll module="expenses" />
+            </div>
+            <div className="chart-container">
+              <ResponsiveContainer>
+                <BarChart data={monthly}>
+                  <CartesianGrid vertical={false} stroke="var(--border)" />
+                  <XAxis
+                    dataKey="month"
+                    tick={{ fontSize: 9, fill: "var(--muted-foreground)" }}
+                    axisLine={false}
+                    tickLine={false}
+                  />
+                  <YAxis
+                    tickFormatter={(v) => `${Number(v) / 1000000}M`}
+                    tick={{ fontSize: 9, fill: "var(--muted-foreground)" }}
+                    axisLine={false}
+                    tickLine={false}
+                    width={42}
+                  />
+                  <Tooltip
+                    formatter={(v: number) => lkr(v)}
+                    contentStyle={{ background: "var(--card)", borderColor: "var(--border)" }}
+                  />
+                  <Bar dataKey="expenses" fill="var(--chart-revenue)" radius={[3, 3, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </section>
+        )}
+        {financial && (
+          <section className="panel">
+            <div className="panel-header">
+              <h2>{t("Top Selling Products")}</h2>
+              <ViewAll module="products" />
+            </div>
+            {topProducts.length === 0 && (
+              <div className="empty-state">{t("No invoiced sales in the selected period.")}</div>
+            )}
+            {topProducts.map(
+              ({ product, quantity }) =>
+                product && (
+                  <div className="workflow-item" key={product.id}>
+                    <div>
+                      <strong>{product.name}</strong>
+                      <small>
+                        {quantity} {t(stockUnit("products", product))} {t("sold")}
+                      </small>
+                    </div>
+                    <strong>{money(product.price * quantity)}</strong>
                   </div>
-                  <strong>{money(product.price * quantity)}</strong>
-                </div>
-              ),
-          )}
-        </section>
+                ),
+            )}
+          </section>
+        )}
         <section className="panel">
           <div className="panel-header">
             <h2>{t("Upcoming Expirations")}</h2>

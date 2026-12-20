@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { initialData, type DemoData, type RecordRow, roles } from "./data";
+import { initialData, type DemoData, type RecordRow } from "./data";
+import { AUTH_EVENT, currentAccount } from "./auth";
 import { isPlaceholderPayment } from "./payments";
 import { si } from "./i18n";
 import { toast } from "sonner";
@@ -41,7 +42,6 @@ type Store = {
   dark: boolean;
   setDark: (v: boolean) => void;
   role: string;
-  setRole: (v: string) => void;
   t: (text: string) => string;
 };
 const Context = createContext<Store | null>(null);
@@ -50,7 +50,20 @@ export function DemoProvider({ children }: { children: ReactNode }) {
     [ready, setReady] = useState(false),
     [language, setLanguage] = useState("en"),
     [dark, setDark] = useState(false),
-    [role, setRole] = useState("Owner / Management");
+    [role, setRole] = useState(() => currentAccount()?.role ?? "Field Officer");
+  useEffect(() => {
+    const syncRole = () => {
+      const account = currentAccount();
+      if (account) setRole(account.role);
+    };
+    syncRole();
+    window.addEventListener(AUTH_EVENT, syncRole);
+    window.addEventListener("storage", syncRole);
+    return () => {
+      window.removeEventListener(AUTH_EVENT, syncRole);
+      window.removeEventListener("storage", syncRole);
+    };
+  }, []);
   useEffect(() => {
     try {
       const raw = localStorage.getItem(KEY);
@@ -65,7 +78,6 @@ export function DemoProvider({ children }: { children: ReactNode }) {
           setData(migrateStoredData(value.data));
           setLanguage(value.language === "si" ? "si" : "en");
           setDark(Boolean(value.dark));
-          setRole(roles.includes(value.role) ? value.role : "Owner / Management");
         }
       }
     } catch {
@@ -76,13 +88,13 @@ export function DemoProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!ready) return;
     try {
-      localStorage.setItem(KEY, JSON.stringify({ data, language, dark, role }));
+      localStorage.setItem(KEY, JSON.stringify({ data, language, dark }));
     } catch {
       toast.error("Your browser could not save demo changes.");
     }
     document.documentElement.classList.toggle("dark", dark);
     document.documentElement.lang = language === "si" ? "si" : "en";
-  }, [data, language, dark, role, ready]);
+  }, [data, language, dark, ready]);
   const t = (text: string) => (language === "si" ? (si[text] ?? text) : text);
   const update = (fn: (d: DemoData) => DemoData, message = "Record saved") => {
     setData((current) => {
@@ -107,7 +119,6 @@ export function DemoProvider({ children }: { children: ReactNode }) {
         dark,
         setDark,
         role,
-        setRole,
         t,
       }}
     >

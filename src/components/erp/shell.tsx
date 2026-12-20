@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useRouterState, Link, useNavigate } from "@tanstack/react-router";
 import {
   LayoutDashboard,
@@ -54,7 +54,8 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { useDemo } from "@/lib/erp/store";
-import { groups, modules, roles, permitted } from "@/lib/erp/data";
+import { AUTH_EVENT, currentAccount, signOut } from "@/lib/erp/auth";
+import { groups, modules, permitted } from "@/lib/erp/data";
 import { matchesSearch } from "@/lib/erp/search";
 import { BrandLogo, ModuleLink } from "./shared";
 import { AIFloatingButton } from "./ai-assistant";
@@ -103,10 +104,10 @@ const primary: Record<string, string[]> = {
   "Employees & Work Orders": ["employees", "work-orders"],
   "Reports & Analytics": ["reports"],
   "Phase 2 Preview": ["export-management", "cash-float", "gamage-ai"],
-  "Settings & Administration": ["settings", "permissions", "about"],
+  "Settings & Administration": ["users", "settings", "permissions", "about"],
 };
 export function AppShell({ children }: { children: ReactNode }) {
-  const { data, t, role, setRole, language, setLanguage, dark, setDark } = useDemo();
+  const { data, t, role, language, setLanguage, dark, setDark } = useDemo();
   const navigate = useNavigate();
   const path = useRouterState({ select: (s) => s.location.pathname });
   const current = path.slice(1) || "dashboard";
@@ -115,6 +116,20 @@ export function AppShell({ children }: { children: ReactNode }) {
     [expanded, setExpanded] = useState<string[]>([]),
     [search, setSearch] = useState(""),
     [help, setHelp] = useState(false);
+  const [accountName, setAccountName] = useState("");
+  useEffect(() => {
+    const refresh = () => setAccountName(currentAccount()?.name ?? "");
+    refresh();
+    window.addEventListener(AUTH_EVENT, refresh);
+    return () => window.removeEventListener(AUTH_EVENT, refresh);
+  }, []);
+  const initials =
+    accountName
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((part) => part[0]?.toUpperCase() ?? "")
+      .join("") || "GS";
   const moduleResults = Object.entries(modules)
     .filter(
       ([id, value]) =>
@@ -257,9 +272,9 @@ export function AppShell({ children }: { children: ReactNode }) {
             <ChevronRight className="ml-auto" />
           </Button>
           <div className="sidebar-user">
-            <div className="avatar">MK</div>
+            <div className="avatar">{initials}</div>
             <div>
-              <strong>Manju Kasthurisinghe</strong>
+              <strong>{accountName || "Gamage Spices"}</strong>
               <small>{role}</small>
             </div>
           </div>
@@ -360,32 +375,25 @@ export function AppShell({ children }: { children: ReactNode }) {
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="ghost" className="top-avatar">
-                  <div className="avatar">MK</div>
+                  <div className="avatar">{initials}</div>
                   <ChevronDown />
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-60">
-                <DropdownMenuLabel>Manju Kasthurisinghe</DropdownMenuLabel>
+                <DropdownMenuLabel>{accountName || "Gamage Spices"}</DropdownMenuLabel>
                 <DropdownMenuLabel className="text-muted-foreground font-normal text-xs">
-                  Switch demo role
+                  {t(role)}
                 </DropdownMenuLabel>
-                {roles.map((r) => (
-                  <DropdownMenuItem
-                    key={r}
-                    onClick={() => {
-                      setRole(r);
-                      void navigate({ to: "/" });
-                    }}
-                  >
-                    {r}
-                    {role === r && <Check className="ml-auto" />}
-                  </DropdownMenuItem>
-                ))}
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onClick={() => setDark(!dark)}>
                   {dark ? <Sun /> : <Moon />}Switch appearance
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => void navigate({ to: "/login" })}>
+                <DropdownMenuItem
+                  onClick={() => {
+                    signOut();
+                    void navigate({ to: "/login" });
+                  }}
+                >
                   <LogOut />
                   {t("Sign out")}
                 </DropdownMenuItem>
@@ -407,7 +415,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </footer>
         </main>
       </div>
-      {current !== "gamage-ai" && <AIFloatingButton />}
+      {current !== "gamage-ai" && permitted(role, "Phase 2 Preview") && <AIFloatingButton />}
       <Dialog open={help} onOpenChange={setHelp}>
         <DialogContent>
           <DialogTitle>Gamage ERP · Help & Support</DialogTitle>
@@ -416,12 +424,14 @@ export function AppShell({ children }: { children: ReactNode }) {
             actions, tax and accounting reports are illustrative. You can restore the original
             records in Company Settings.
           </DialogDescription>
-          <Button asChild>
-            <Link to="/$module" params={{ module: "settings" }} onClick={() => setHelp(false)}>
-              Open Company Settings
-              <ChevronRight />
-            </Link>
-          </Button>
+          {permitted(role, "Settings & Administration") && (
+            <Button asChild>
+              <Link to="/$module" params={{ module: "settings" }} onClick={() => setHelp(false)}>
+                Open Company Settings
+                <ChevronRight />
+              </Link>
+            </Button>
+          )}
         </DialogContent>
       </Dialog>
     </div>

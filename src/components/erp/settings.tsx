@@ -81,8 +81,8 @@ export function SettingsPage({ module = "settings" }: { module?: string }) {
     return (
       <>
         <Notice>
-          Demo navigation permissions only. These controls are not production security or
-          authentication.
+          Each signed-in account uses the access assigned to its role. These permissions are applied
+          in this browser and are not server-side security.
         </Notice>
         <section className="panel">
           <div className="table-wrap">

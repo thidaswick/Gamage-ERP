@@ -11,6 +11,7 @@ import { Invoices } from "./invoices";
 import { AllocationPage, TaxPage, WorkOrders } from "./calculators";
 import { FinancePage, ReportsPage } from "./finance-reports";
 import { SettingsPage } from "./settings";
+import { UserManagement } from "./users";
 import { Notice } from "./shared";
 const descriptions: Record<string, string> = {
   customers: "Build lasting relationships with your customers.",
@@ -42,9 +43,11 @@ export function ModulePage({ module, action }: { module: string; action?: string
   if (!permitted(role, definition.group))
     return (
       <>
-        <h1>Not available for this demo role</h1>
+        <h1>Not available for your role</h1>
         <div className="mt-5">
-          <Notice>Switch your demo role from the profile menu to access {definition.title}.</Notice>
+          <Notice>
+            Your account role, {role}, does not have access to {definition.title}.
+          </Notice>
           <Button onClick={() => void navigate({ to: "/" })}>Back to Dashboard</Button>
         </div>
       </>
@@ -78,6 +81,7 @@ export function ModulePage({ module, action }: { module: string; action?: string
   )
     content = <FinancePage module={module} autoNew={autoNew} />;
   else if (definition.group === "Reports & Analytics") content = <ReportsPage module={module} />;
+  else if (module === "users") content = <UserManagement />;
   else if (["settings", "integrations", "permissions", "audit", "about"].includes(module))
     content = <SettingsPage module={module} />;
   else content = <RecordManager module={module} autoNew={autoNew} />;

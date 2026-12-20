@@ -3,15 +3,17 @@ import {
   Outlet,
   Link,
   createRootRouteWithContext,
+  useNavigate,
   useRouter,
   useRouterState,
   HeadContent,
   Scripts,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import { DemoProvider } from "@/lib/erp/store";
+import { AUTH_EVENT, isSignedIn } from "@/lib/erp/auth";
 import { AppShell } from "@/components/erp/shell";
 import { Toaster } from "sonner";
 
@@ -128,6 +130,34 @@ function RootShell({ children }: { children: ReactNode }) {
   );
 }
 
+function AuthGate({ isLogin, children }: { isLogin: boolean; children: ReactNode }) {
+  const navigate = useNavigate();
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const [signedIn, setSignedIn] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    const refresh = () => setSignedIn(isSignedIn());
+    refresh();
+    window.addEventListener(AUTH_EVENT, refresh);
+    window.addEventListener("storage", refresh);
+    return () => {
+      window.removeEventListener(AUTH_EVENT, refresh);
+      window.removeEventListener("storage", refresh);
+    };
+  }, [pathname]);
+
+  useEffect(() => {
+    if (signedIn === null) return;
+    if (!isLogin && !signedIn) void navigate({ to: "/login", replace: true });
+    if (isLogin && signedIn) void navigate({ to: "/", replace: true });
+  }, [isLogin, signedIn, navigate]);
+
+  if (signedIn === null) return null;
+  if (!isLogin && !signedIn) return null;
+  if (isLogin && signedIn) return null;
+  return children;
+}
+
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const isLogin = useRouterState({ select: (state) => state.location.pathname === "/login" });
@@ -135,13 +165,15 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       <DemoProvider>
-        {isLogin ? (
-          <Outlet />
-        ) : (
-          <AppShell>
+        <AuthGate isLogin={isLogin}>
+          {isLogin ? (
             <Outlet />
-          </AppShell>
-        )}
+          ) : (
+            <AppShell>
+              <Outlet />
+            </AppShell>
+          )}
+        </AuthGate>
         <Toaster richColors position="bottom-right" />
       </DemoProvider>
     </QueryClientProvider>
