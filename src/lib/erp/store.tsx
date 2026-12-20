@@ -3,7 +3,7 @@ import { initialData, type DemoData, type RecordRow, roles } from "./data";
 import { isPlaceholderPayment } from "./payments";
 import { si } from "./i18n";
 import { toast } from "sonner";
-const KEY = "gamage-erp-demo-v1";
+const KEY = "gamage-erp-clean-v1";
 
 function withUnit(rows: RecordRow[], unit: string) {
   return rows.map((row) => (row.unit ? row : { ...row, unit }));
@@ -13,34 +13,8 @@ export function migrateStoredData(stored: DemoData): DemoData {
   const fresh = initialData();
   const records = { ...fresh.records, ...stored.records };
   const purchases = Array.isArray(stored.purchases) ? stored.purchases : fresh.purchases;
-  let payments = (records["supplier-payments"] ?? []).filter((row) => !isPlaceholderPayment(row));
-  let movements = records["stock-movements"] ?? [];
-
-  const seedPurchase = purchases.find(
-    (item) => item.id === "PP-2026-0001" && item.status === "Confirmed",
-  );
-  const seedPayment = fresh.records["supplier-payments"]?.find(
-    (row) => row.id === "PAY-PP-2026-0001",
-  );
-  if (
-    seedPurchase &&
-    seedPayment &&
-    !payments.some((row) => row.id === seedPayment.id || row.purchaseId === seedPurchase.id)
-  ) {
-    payments = [seedPayment, ...payments];
-  }
-  const seedMovement = fresh.records["stock-movements"]?.find(
-    (row) => row.id === "MOV-PP-2026-0001",
-  );
-  const seedBatch = (records["raw-materials"] ?? []).some((row) => row.id === "BATCH-PP-2026-0001");
-  if (
-    seedPurchase &&
-    seedBatch &&
-    seedMovement &&
-    !movements.some((row) => row.id === seedMovement.id)
-  ) {
-    movements = [...movements, seedMovement];
-  }
+  const payments = (records["supplier-payments"] ?? []).filter((row) => !isPlaceholderPayment(row));
+  const movements = records["stock-movements"] ?? [];
 
   return {
     ...fresh,
@@ -119,7 +93,7 @@ export function DemoProvider({ children }: { children: ReactNode }) {
   };
   const reset = () => {
     setData(initialData());
-    toast.success("Demo data reset");
+    toast.success("All records cleared");
   };
   return (
     <Context.Provider

@@ -213,7 +213,15 @@ export function AppShell({ children }: { children: ReactNode }) {
                           {id === "invoices" && (
                             <span className="nav-count">{data.invoices.length}</span>
                           )}
-                          {id === "work-orders" && <span className="nav-count">12</span>}
+                          {id === "work-orders" && (
+                            <span className="nav-count">
+                              {
+                                (data.records["work-orders"] ?? []).filter(
+                                  (item) => item.status !== "Archived",
+                                ).length
+                              }
+                            </span>
+                          )}
                           {g.name === "Phase 2 Preview" && (
                             <span className="nav-preview">{t("Preview")}</span>
                           )}
@@ -336,7 +344,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   className="header-icon"
                 >
                   <Bell />
-                  <i className="notification-dot" />
+                  {data.activities.length > 0 && <i className="notification-dot" />}
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-80">

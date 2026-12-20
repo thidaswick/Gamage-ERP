@@ -186,8 +186,8 @@ export function RecordManager({ module, autoNew = false }: { module: string; aut
       price: form.has("price") ? number("price") : number("amount"),
       minimum: form.has("minimum") ? number("minimum") : (edit?.minimum ?? 50),
       warehouse: form.has("warehouse") ? text("warehouse") : (edit?.warehouse ?? "Main Warehouse"),
-      batch: form.has("batch") ? text("batch") : (edit?.batch ?? "BTH-2026-NEW"),
-      expiry: form.has("expiry") ? text("expiry") : (edit?.expiry ?? "2027-06-30"),
+      batch: form.has("batch") ? text("batch") : (edit?.batch ?? ""),
+      expiry: form.has("expiry") ? text("expiry") : (edit?.expiry ?? ""),
       address: form.has("address") ? text("address") : (edit?.address ?? ""),
       documentName: fileName || edit?.documentName || "",
       ...(isPerson
@@ -784,7 +784,7 @@ export function RecordManager({ module, autoNew = false }: { module: string; aut
                     </select>
                   </Field>
                   <Field label="Address">
-                    <input name="address" defaultValue={edit?.address ?? "Matara, Sri Lanka"} />
+                    <input name="address" defaultValue={edit?.address ?? ""} />
                   </Field>
                   <Field label="Supporting document">
                     <input
@@ -817,7 +817,7 @@ export function RecordManager({ module, autoNew = false }: { module: string; aut
                       min="0"
                       step="0.01"
                       name="limit"
-                      defaultValue={edit?.creditLimit ?? 150000}
+                      defaultValue={edit?.creditLimit ?? 0}
                     />
                   </Field>
                 </>
@@ -926,7 +926,7 @@ export function RecordManager({ module, autoNew = false }: { module: string; aut
                     <input name="batch" defaultValue={edit?.batch} />
                   </Field>
                   <Field label="Expiry date">
-                    <input name="expiry" type="date" defaultValue={edit?.expiry ?? "2027-06-30"} />
+                    <input name="expiry" type="date" defaultValue={edit?.expiry ?? ""} />
                   </Field>
                 </>
               )}

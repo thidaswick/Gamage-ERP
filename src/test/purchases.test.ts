@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { initialData, permitted } from "@/lib/erp/data";
+import { initialData, permitted, type DemoData } from "@/lib/erp/data";
 import {
   calculatePurchase,
   mockPurchaseService,
@@ -34,6 +34,30 @@ function purchase(patch: Partial<AgriculturalPurchase> = {}): AgriculturalPurcha
     createdBy: "Field Officer",
     ...patch,
   };
+}
+
+function withSupplier(): DemoData {
+  const data = initialData();
+  const supplier = {
+    id: "SUP-001",
+    name: "Ruhunu Spice Suppliers",
+    category: "Spices",
+    email: "",
+    contact: "+94 77 000 0000",
+    amount: 0,
+    quantity: 0,
+    status: "Active",
+    date: "2026-12-20",
+    notes: "",
+    price: 0,
+    minimum: 0,
+    warehouse: "",
+    batch: "",
+    expiry: "",
+    address: "",
+    documentName: "",
+  };
+  return { ...data, records: { ...data.records, suppliers: [supplier] } };
 }
 
 describe("agricultural purchase calculations", () => {
@@ -83,14 +107,14 @@ describe("agricultural purchase calculations", () => {
   });
 
   it("saves drafts without changing stock, balances or movements", () => {
-    const data = initialData();
+    const data = withSupplier();
     const draft = mockPurchaseService.saveDraft(data, purchase());
     expect(draft.records).toBe(data.records);
     expect(draft.purchases.find((item) => item.id === purchase().id)?.status).toBe("Draft");
   });
 
   it("posts one physical batch and one stock movement even when confirmation repeats", () => {
-    const data = initialData();
+    const data = withSupplier();
     const rawCount = data.records["raw-materials"]?.length ?? 0;
     const movementCount = data.records["stock-movements"]?.length ?? 0;
     const supplierBalance =

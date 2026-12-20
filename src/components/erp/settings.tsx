@@ -119,13 +119,14 @@ export function SettingsPage({ module = "settings" }: { module?: string }) {
   if (module === "audit")
     return (
       <section className="panel form-section">
-        <h2>Demo audit activity</h2>
+        <h2>Audit activity</h2>
         {data.activities.map((a, i) => (
           <div className="result-line" key={i}>
             <span>{a}</span>
             <span className="text-xs text-muted-foreground">Local workspace</span>
           </div>
         ))}
+        {!data.activities.length && <div className="empty-state">No activity recorded yet.</div>}
       </section>
     );
   if (module === "about")
@@ -191,13 +192,13 @@ export function SettingsPage({ module = "settings" }: { module?: string }) {
               <input defaultValue="GPRW" />
             </Field>
             <Field label="Email">
-              <input type="email" defaultValue="office@gamage.example.com" />
+              <input type="email" defaultValue="" />
             </Field>
             <Field label="Contact">
-              <input defaultValue="+94 41 000 0000" />
+              <input defaultValue="" />
             </Field>
             <Field label="Business address" full>
-              <textarea defaultValue="Matara, Sri Lanka (fictional demo address)" />
+              <textarea defaultValue="" />
             </Field>
             <Field label="Currency">
               <select>
@@ -301,9 +302,9 @@ export function SettingsPage({ module = "settings" }: { module?: string }) {
           </form>
         </div>
         <div className="border-t mt-7 pt-6">
-          <h2 className="mb-3">Demo data & backup</h2>
+          <h2 className="mb-3">Records & backup</h2>
           <p className="text-xs text-muted-foreground mb-4">
-            Restore the original fictional records or export a copy of your product data.
+            Clear all records saved in this browser or export a copy of your product data.
           </p>
           <div className="flex gap-3 flex-wrap">
             <Button
@@ -315,7 +316,7 @@ export function SettingsPage({ module = "settings" }: { module?: string }) {
             </Button>
             <Button variant="destructive" onClick={() => setConfirm(true)}>
               <RotateCcw />
-              Reset demo data
+              Clear all records
             </Button>
           </div>
         </div>
@@ -323,10 +324,9 @@ export function SettingsPage({ module = "settings" }: { module?: string }) {
       {integration}
       <Dialog open={confirm} onOpenChange={setConfirm}>
         <DialogContent>
-          <DialogTitle>Reset all demo data?</DialogTitle>
+          <DialogTitle>Clear all records?</DialogTitle>
           <DialogDescription>
-            This removes your local demo changes and restores the original sample records. This
-            action cannot be undone.
+            This removes all business records saved in this browser. This action cannot be undone.
           </DialogDescription>
           <div className="form-buttons">
             <Button variant="outline" onClick={() => setConfirm(false)}>
@@ -339,7 +339,7 @@ export function SettingsPage({ module = "settings" }: { module?: string }) {
                 setConfirm(false);
               }}
             >
-              Reset demo data
+              Clear all records
             </Button>
           </div>
         </DialogContent>

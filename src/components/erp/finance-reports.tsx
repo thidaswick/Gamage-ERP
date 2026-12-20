@@ -14,10 +14,50 @@ import { FileBarChart, Download, Printer, ArrowUpRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { useDemo } from "@/lib/erp/store";
-import { monthly } from "@/lib/erp/data";
+import type { DemoData } from "@/lib/erp/data";
 import { lkr, money, invoiceTotals } from "@/lib/erp/calculations";
+import { dashboardFinancials, periodRange } from "@/lib/erp/dashboard";
+import { colomboDate } from "@/lib/erp/search";
 import { Notice, ModuleLink, DateFilter, exportCsv, Status } from "./shared";
 import { RecordManager } from "./records";
+
+const monthNames = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+];
+
+function monthlyTotals(data: DemoData) {
+  const year = colomboDate().slice(0, 4);
+  return monthNames.map((month, index) => {
+    const key = `${year}-${String(index + 1).padStart(2, "0")}`;
+    const totals = dashboardFinancials(data, { start: `${key}-01`, end: `${key}-31` });
+    const budget = (data.records["budget"] ?? [])
+      .filter((row) => row.status !== "Archived" && row.date.startsWith(key))
+      .reduce((sum, row) => sum + row.amount, 0);
+    return {
+      month,
+      revenue: totals.revenue,
+      expenses: totals.expenses,
+      profit: totals.profit,
+      budget,
+    };
+  });
+}
+
+function sumRecords(rows: { amount: number; status: string }[] = []) {
+  return rows.filter((row) => row.status !== "Archived").reduce((sum, row) => sum + row.amount, 0);
+}
+
 export function FinancePage({
   module = "finance",
   autoNew = false,
@@ -26,6 +66,31 @@ export function FinancePage({
   autoNew?: boolean;
 }) {
   const { data } = useDemo();
+  const monthly = monthlyTotals(data);
+  const month = dashboardFinancials(data, periodRange("This Month", { start: "", end: "" }));
+  const allTime = dashboardFinancials(data, { start: "0000-01-01", end: "9999-12-31" });
+  const bankCash = sumRecords(data.records["bank-accounts"]);
+  const receivables = sumRecords(data.records["customers"]);
+  const payables = sumRecords(data.records["suppliers"]);
+  const inventoryValue = [
+    ...(data.records["products"] ?? []),
+    ...(data.records["raw-materials"] ?? []),
+    ...(data.records["packaging"] ?? []),
+  ]
+    .filter((row) => row.status !== "Archived")
+    .reduce((sum, row) => sum + row.price * row.quantity, 0);
+  const expenseByCategory = (category: string) =>
+    (data.records["expenses"] ?? [])
+      .filter((row) => row.status !== "Archived" && row.category === category)
+      .reduce((sum, row) => sum + row.amount, 0);
+  const cashInflows = data.invoices
+    .filter((invoice) => !["Draft", "Cancelled", "Void"].includes(invoice.status))
+    .reduce((sum, invoice) => sum + invoice.paid, 0);
+  const cashOutflows =
+    sumRecords(data.records["expenses"]) +
+    (data.records["supplier-payments"] ?? [])
+      .filter((row) => row.status === "Paid")
+      .reduce((sum, row) => sum + row.amount, 0);
   return (
     <>
       <Notice>
@@ -35,17 +100,15 @@ export function FinancePage({
       <div className="summary-grid">
         <div className="panel summary-stat">
           <small>Monthly income</small>
-          <strong>{lkr(2450000)}</strong>
+          <strong>{lkr(month.revenue)}</strong>
         </div>
         <div className="panel summary-stat">
           <small>Monthly expenses</small>
-          <strong>{lkr((data.records["expenses"] ?? []).reduce((s, r) => s + r.amount, 0))}</strong>
+          <strong>{lkr(month.expenses)}</strong>
         </div>
         <div className="panel summary-stat">
-          <small>Illustrative net profit</small>
-          <strong>
-            {lkr(2450000 - (data.records["expenses"] ?? []).reduce((s, r) => s + r.amount, 0))}
-          </strong>
+          <small>Net profit</small>
+          <strong>{lkr(month.profit)}</strong>
         </div>
       </div>
       <div className="module-tabs">
@@ -117,28 +180,28 @@ export function FinancePage({
           </div>
           {(module === "balance-sheet"
             ? [
-                ["Current assets", 3200000],
-                ["Bank & cash", 1335000],
-                ["Accounts receivable", 385000],
-                ["Accounts payable", 520000],
-                ["Illustrative equity", 4400000],
+                ["Inventory", inventoryValue],
+                ["Bank & cash", bankCash],
+                ["Accounts receivable", receivables],
+                ["Accounts payable", payables],
+                ["Equity", inventoryValue + bankCash + receivables - payables],
               ]
             : module === "cash-flow"
               ? [
-                  ["Opening cash", 565000],
-                  ["Cash inflows", 2450000],
-                  ["Cash outflows", 1680000],
-                  ["Closing cash", 1335000],
+                  ["Cash inflows", cashInflows],
+                  ["Cash outflows", cashOutflows],
+                  ["Closing cash", bankCash],
                 ]
               : [
-                  ["Sales revenue", 2450000],
-                  ["Raw materials", 820000],
-                  ["Employee salaries", 420000],
-                  ["Packaging", 180000],
-                  ["Transportation", 95000],
-                  ["Electricity", 65000],
-                  ["Maintenance", 100000],
-                  ["Net profit", 770000],
+                  ["Sales revenue", allTime.revenue],
+                  ["Raw materials", expenseByCategory("Raw Materials")],
+                  ["Employee salaries", expenseByCategory("Employee Salaries")],
+                  ["Packaging", expenseByCategory("Packaging")],
+                  ["Transportation", expenseByCategory("Transportation")],
+                  ["Electricity", expenseByCategory("Electricity")],
+                  ["Maintenance", expenseByCategory("Maintenance")],
+                  ["Total expenses", allTime.expenses],
+                  ["Net profit", allTime.profit],
                 ]
           ).map(([label, value]) => (
             <div className="result-line" key={String(label)}>
@@ -170,6 +233,7 @@ const reportNames = [
 ];
 export function ReportsPage({ module = "reports" }: { module?: string }) {
   const { data } = useDemo();
+  const monthly = monthlyTotals(data);
   const [period, setPeriod] = useState("This Month"),
     [report, setReport] = useState<string | null>(null),
     [category, setCategory] = useState("All categories");
@@ -218,28 +282,34 @@ export function ReportsPage({ module = "reports" }: { module?: string }) {
         amount: r.amount,
       }));
     if (name.includes("Budget"))
-      return monthly.map((r) => ({
-        month: r.month,
-        budget: r.budget,
-        actual: r.expenses,
-        variance: r.expenses - r.budget,
-        variancePercent: Math.round(((r.expenses - r.budget) / r.budget) * 10000) / 100,
-      }));
+      return monthly
+        .filter((r) => r.budget !== 0 || r.expenses !== 0)
+        .map((r) => ({
+          month: r.month,
+          budget: r.budget,
+          actual: r.expenses,
+          variance: r.expenses - r.budget,
+          variancePercent:
+            r.budget === 0 ? 0 : Math.round(((r.expenses - r.budget) / r.budget) * 10000) / 100,
+        }));
     if (name.includes("Profit"))
-      return monthly.map((r) => ({
-        month: r.month,
-        revenue: r.revenue,
-        expenses: r.expenses,
-        profit: r.profit,
-      }));
+      return monthly
+        .filter((r) => r.revenue !== 0 || r.expenses !== 0)
+        .map((r) => ({
+          month: r.month,
+          revenue: r.revenue,
+          expenses: r.expenses,
+          profit: r.profit,
+        }));
     if (name === "Tax")
       return data.invoices.map((i) => ({
         id: i.id,
         tax: invoiceTotals(i.lines).tax,
         total: invoiceTotals(i.lines).total,
       }));
+    const range = periodRange(period, { start: "", end: "" });
     return data.invoices
-      .filter((i) => period !== "Today" || i.date === "2026-12-05")
+      .filter((i) => i.date >= range.start && i.date <= range.end)
       .map((i) => ({
         id: i.id,
         customer: data.records["customers"]?.find((c) => c.id === i.customerId)?.name ?? "",
@@ -274,9 +344,7 @@ export function ReportsPage({ module = "reports" }: { module?: string }) {
           <option>Rice</option>
           <option>Packaging</option>
         </select>
-        <span className="text-xs text-muted-foreground">
-          December 2026 · Illustrative business data
-        </span>
+        <span className="text-xs text-muted-foreground">{period} · Recorded business data</span>
       </div>
       {module === "budget" && (
         <section className="panel mb-6">
@@ -313,17 +381,26 @@ export function ReportsPage({ module = "reports" }: { module?: string }) {
                 </tr>
               </thead>
               <tbody>
-                {monthly.map((r) => (
-                  <tr key={r.month}>
-                    <td>{r.month}</td>
-                    <td>{lkr(r.budget)}</td>
-                    <td>{lkr(r.expenses)}</td>
-                    <td>{lkr(r.expenses - r.budget)}</td>
-                    <td>
-                      <Status value={r.expenses > r.budget ? "Overdue" : "Completed"} />
+                {monthly
+                  .filter((r) => r.budget !== 0 || r.expenses !== 0)
+                  .map((r) => (
+                    <tr key={r.month}>
+                      <td>{r.month}</td>
+                      <td>{lkr(r.budget)}</td>
+                      <td>{lkr(r.expenses)}</td>
+                      <td>{lkr(r.expenses - r.budget)}</td>
+                      <td>
+                        <Status value={r.expenses > r.budget ? "Overdue" : "Completed"} />
+                      </td>
+                    </tr>
+                  ))}
+                {monthly.every((r) => r.budget === 0 && r.expenses === 0) && (
+                  <tr>
+                    <td colSpan={5}>
+                      <div className="empty-state">No budget or expense records yet.</div>
                     </td>
                   </tr>
-                ))}
+                )}
               </tbody>
             </table>
           </div>
@@ -377,6 +454,13 @@ export function ReportsPage({ module = "reports" }: { module?: string }) {
                       ))}
                     </tr>
                   ))}
+                  {!getRows(report).length && (
+                    <tr>
+                      <td>
+                        <div className="empty-state">No records for this report.</div>
+                      </td>
+                    </tr>
+                  )}
                 </tbody>
               </table>
             </div>

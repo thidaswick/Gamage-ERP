@@ -16,14 +16,25 @@ import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/compone
 import { useDemo } from "@/lib/erp/store";
 import { type Invoice, type InvoiceLine } from "@/lib/erp/data";
 import { invoiceTotals, lkr, money } from "@/lib/erp/calculations";
+import { colomboDate } from "@/lib/erp/search";
 import { Status, Field, ExportButton, BrandLogo } from "./shared";
 import { toast } from "sonner";
+function nextInvoiceId(invoices: Invoice[]) {
+  const year = colomboDate().slice(0, 4);
+  const pattern = new RegExp(`^INV-${year}-(\\d+)$`);
+  const highest = invoices.reduce((max, invoice) => {
+    const match = pattern.exec(invoice.id);
+    return match ? Math.max(max, Number(match[1])) : max;
+  }, 0);
+  return `INV-${year}-${String(highest + 1).padStart(3, "0")}`;
+}
+
 export function Invoices({ autoNew = false }: { autoNew?: boolean }) {
   const { data, update, t } = useDemo();
   const [editing, setEditing] = useState(false),
     [id, setId] = useState<string | null>(null),
     [lines, setLines] = useState<InvoiceLine[]>([
-      { productId: "GPRW-BP500", quantity: 1, price: 1200, discount: 0, tax: 0 },
+      { productId: "", quantity: 1, price: 0, discount: 0, tax: 0 },
     ]),
     [paid, setPaid] = useState(0),
     [preview, setPreview] = useState<Invoice | null>(null),
@@ -69,7 +80,7 @@ export function Invoices({ autoNew = false }: { autoNew?: boolean }) {
       return;
     }
     const inv: Invoice = {
-      id: id ?? `INV-2026-${String(43 + data.invoices.length - 5).padStart(3, "0")}`,
+      id: id ?? nextInvoiceId(data.invoices),
       customerId,
       date: String(form.get("date")),
       due: String(form.get("due")),
@@ -159,7 +170,7 @@ export function Invoices({ autoNew = false }: { autoNew?: boolean }) {
                   type="date"
                   name="date"
                   required
-                  defaultValue={id ? data.invoices.find((i) => i.id === id)?.date : "2026-12-05"}
+                  defaultValue={id ? data.invoices.find((i) => i.id === id)?.date : colomboDate()}
                 />
               </Field>
               <Field label="Due date">
@@ -167,7 +178,7 @@ export function Invoices({ autoNew = false }: { autoNew?: boolean }) {
                   type="date"
                   name="due"
                   required
-                  defaultValue={id ? data.invoices.find((i) => i.id === id)?.due : "2026-12-19"}
+                  defaultValue={id ? data.invoices.find((i) => i.id === id)?.due : colomboDate()}
                 />
               </Field>
             </div>
